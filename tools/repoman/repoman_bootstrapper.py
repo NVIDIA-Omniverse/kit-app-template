@@ -150,9 +150,126 @@ def _path_checks():
             )
 
 
+def _resolve_cache_path(cache_path: str, repo_root: Path) -> Path:
+    """Resolve a repo-cache.json value the way repo.sh / repo.bat do.
+
+    Expand ~ / ~user and environment variables first; a value that is still not rooted after
+    expansion is relative to the repository root. Deciding by the expanded value, rather than by
+    whether the expanded directory already exists, keeps both halves of the bootstrap on one
+    location for every key, including caches that have not been created yet.
+    """
+    expanded = Path(os.path.expandvars(os.path.expanduser(cache_path)))
+    # `anchor` rather than is_absolute(): on Windows "C:x" and "\x" are rooted but not absolute. They depend on the
+    # current drive or directory, so _prep_cache_paths refuses them (_drive_relative) before using this.
+    return expanded if expanded.anchor else repo_root / expanded
+
+
+# --- Value checks shared by omni/repo/man/cache.py and repoman_bootstrapper.py ------------------------------------
+# Keep this section identical in omni/repo/man/cache.py and both repoman_bootstrapper.py copies (the bootstrapper can't
+# import the package); tests/test_repo_launchers.py checks that the copies agree. repo.sh and repo.bat make the same
+# checks for PM_PACKAGES_ROOT.
+
+# Variable references os.path.expandvars substitutes. posixpath: $NAME (word characters) and ${NAME}.
+# ntpath: $NAME also accepts '-', ${NAME}, and %NAME%.
+_POSIX_REFERENCE = re.compile(r"\$(\w+)|\$\{([^}]*)\}", re.ASCII)
+_NT_REFERENCE = re.compile(r"\$([\w-]+)|\$\{([^}]*)\}|%([^%]+)%", re.ASCII)
+
+# Variables repo_man sets or changes itself while it starts: the launchers export PM_PACKAGES_ROOT, and the
+# bootstrapper sets each cache variable and the OM_*_CACHE flags and empties OMNI_REPO_ROOT. A value that uses one
+# would resolve differently in the launcher, the bootstrapper and `repo cache clean`, so it is refused everywhere.
+_REPO_MAN_VARIABLES = (
+    "PM_PACKAGES_ROOT",
+    "PIP_CACHE_DIR",
+    "UV_CACHE_DIR",
+    "OMNI_REPO_ROOT",
+    "OM_PIP_CACHE",
+    "OM_UV_CACHE",
+)
+
+
+def _referenced_variables(cache_path: str) -> set:
+    """Every variable name a repo-cache.json value refers to, in either platform's reference forms."""
+    return {
+        name
+        for pattern in (_POSIX_REFERENCE, _NT_REFERENCE)
+        for match in pattern.finditer(cache_path)
+        for name in match.groups()
+        if name
+    }
+
+
+def _empty_variables(cache_path: str) -> list:
+    """The variables a repo-cache.json value uses that are set but empty.
+
+    An empty variable collapses the value onto its parent ("$CACHE" becomes the repository root,
+    "${CACHE}/." and "~/." with an empty HOME become /). Both platforms' reference forms are
+    matched everywhere, which only makes the check more conservative. A leading ~ uses HOME
+    (USERPROFILE on Windows, where ~user is derived from it too).
+    """
+    names = _referenced_variables(cache_path)
+    if cache_path.startswith("~"):
+        if os.name == "nt":
+            names.add("USERPROFILE")
+        elif cache_path == "~" or cache_path.startswith("~/"):
+            names.add("HOME")  # ~user comes from the password database on POSIX
+    return sorted(name for name in names if os.environ.get(name) == "")
+
+
+def _repo_man_variables(cache_path: str) -> list:
+    """The variables of _REPO_MAN_VARIABLES a repo-cache.json value uses (case-insensitively on Windows)."""
+    fold = str.upper if os.name == "nt" else str
+    own = {fold(name) for name in _REPO_MAN_VARIABLES}
+    return sorted(name for name in _referenced_variables(cache_path) if fold(name) in own)
+
+
+def _drive_relative(cache_path: str, path_type=Path):
+    """The expanded value if it is rooted but not absolute, else None.
+
+    On Windows "C:", "C:cache" and "\\cache" depend on the current drive or directory, so they don't name one location
+    (and "C:" alone is the current directory). POSIX paths are never in this state. ``path_type`` lets tests check the
+    Windows rules on any host (PureWindowsPath).
+    """
+    expanded = path_type(os.path.expandvars(os.path.expanduser(cache_path)))
+    return expanded if expanded.anchor and not expanded.is_absolute() else None
+
+
+def _cache_value_problem(cache: str, cache_path: str, resolved_path: Path):
+    """Why a repo-cache.json value can't be used, as the message to stop with; None when it can.
+
+    repo.sh and repo.bat stop with the same messages for PM_PACKAGES_ROOT, and `repo cache clean` refuses the same
+    values. Each check looks at the value as written, so the empty-variable one also stops on a value that would land
+    somewhere safe (e.g. "$HOME/cache$SUFFIX" with SUFFIX empty): stopping is the safe choice for paths every repo
+    command uses.
+    """
+    own = _repo_man_variables(cache_path)
+    if own:
+        return (
+            f"repo-cache.json: {cache} ({cache_path!r}) uses {', '.join(own)}, which repo_man sets itself while "
+            "starting, so the value would resolve differently at each step. Use a path relative to the repository "
+            "root, or a variable of your own."
+        )
+    empty = _empty_variables(cache_path)
+    if empty:
+        return (
+            f"repo-cache.json: {cache} ({cache_path!r}) uses {', '.join(empty)}, which "
+            f"{'is' if len(empty) == 1 else 'are'} set but empty, so it would resolve to {resolved_path}. "
+            f"Set or unset {'it' if len(empty) == 1 else 'them'}, or change repo-cache.json."
+        )
+    drive_relative = _drive_relative(cache_path)
+    if drive_relative is not None:
+        return (
+            f"repo-cache.json: {cache} ({cache_path!r}) resolves to {drive_relative}, which depends on the current "
+            "drive or directory. Use an absolute path, or one relative to the repository root."
+        )
+    return None
+
+
+# --- End of the shared value checks --------------------------------------------------------------------------------
+
+
 def _prep_cache_paths():
     """
-    There are several environment variables that repo_man can optionally set to control where various caches are placed. They will all be relative to the repository root.
+    There are several environment variables that repo_man can optionally set to control where various caches are placed. Each value in repo-cache.json may use ~ / ~user and environment variables; whatever is still not rooted after expanding them is relative to the repository root (see _resolve_cache_path).
     - PM_PACKAGES_ROOT: this is where Packman stores its package cache
     - PIP_CACHE_DIR: this is where pip stores its wheel cache
     - UV_CACHE_DIR: this is where uv stores its wheel and package cache
@@ -169,14 +286,16 @@ def _prep_cache_paths():
         # resolve REPO_ROOT rather than relative path to avoid any chdir shenanigans.
         resolved_root = Path(REPO_ROOT).resolve()
 
+        # Check and resolve every value before changing the environment below, so each one is expanded against the
+        # environment this process started with, not one an earlier key already changed.
+        resolved_paths = {}
         for cache, cache_path in cache_path_data.items():
-            # Expand $HOME and ~
-            resolved_path = Path(os.path.expandvars(os.path.expanduser(cache_path)))
-            if not resolved_path.is_dir():
-                # Relative path to current working directory or absolute path is not present.
-                # It's possible repo was somehow executed outside of the repository root.
-                resolved_path = resolved_root / cache_path
+            resolved_paths[cache] = _resolve_cache_path(cache_path, resolved_root)
+            problem = _cache_value_problem(cache, cache_path, resolved_paths[cache])
+            if problem:
+                raise SystemExit(problem)
 
+        for cache, resolved_path in resolved_paths.items():
             # Fully resolve path to avoid weird dir popping in some workflows.
             os.environ[cache] = resolved_path.resolve().as_posix()
             resolved_path.mkdir(parents=True, exist_ok=True)

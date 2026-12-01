@@ -1,16 +1,5 @@
-# Copyright 2019 NVIDIA CORPORATION
-
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-
-#     http://www.apache.org/licenses/LICENSE-2.0
-
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
+# SPDX-FileCopyrightText: Copyright (c) 2019-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
 
 import logging
 import zipfile
@@ -21,7 +10,6 @@ import stat
 import time
 import hashlib
 from typing import Any, Callable, Union
-
 
 RENAME_RETRY_COUNT = 100
 RENAME_RETRY_DELAY = 0.1
@@ -142,7 +130,7 @@ def generate_sha256_for_file(file_path: Union[str, os.PathLike]) -> str:
 
 
 def install_common_module(package_path, install_path):
-    COMMON_SHA256 = "1ae6974274ed61cafbe6a830e56bb8e17040d5c98323f2931eff25bc2884d539"
+    COMMON_SHA256 = "6a81a9c211abd8338198962a1472e26a70e7cf29bb21f94980ef5f21dd4fabd6"
     package_sha256 = generate_sha256_for_file(package_path)
     if package_sha256 != COMMON_SHA256:
         raise RuntimeError(

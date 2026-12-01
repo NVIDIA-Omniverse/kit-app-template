@@ -279,3 +279,6 @@ package_cmd = "_package"
 enabled = true
 gui_cli = true
 auto_generate = true
+
+# Packaging base container
+base_image = "nvcr.io/nvidia/omniverse/ov-base-ubuntu22-x86_64:1.0.2"
