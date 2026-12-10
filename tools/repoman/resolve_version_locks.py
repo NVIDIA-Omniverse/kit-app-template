@@ -708,6 +708,7 @@ def _load_existing_transitive_locks(
 def _resolve_dependencies(
     all_direct: Dict[str, str],
     existing_transitive_locks: Dict[str, str],
+    support_levels: Optional[Dict[str, Optional[str]]] = None,
 ) -> Tuple[List[Tuple[str, str]], bool, Optional[Dict[str, List[str]]], Optional[Set[str]]]:
     """
     Resolve dependencies using solve_extensions.
@@ -741,7 +742,7 @@ def _resolve_dependencies(
 
         try:
             _, all_resolved_raw, deps_map, skipped_names, optional_deps_map = run_solve_extensions(
-                all_constraints, use_locked_versions=True
+                all_constraints, use_locked_versions=True, support_levels=support_levels
             )
             if len(all_resolved_raw) > 0:
                 print_log("  Success: existing locks are still valid")
@@ -762,7 +763,7 @@ def _resolve_dependencies(
         # Either no existing locks or conflicts - solve with direct deps only
         print_log(f"  Using {len(all_direct)} direct extension constraints")
         _, all_resolved_raw, deps_map, skipped_names, optional_deps_map = run_solve_extensions(
-            all_direct, use_locked_versions=True
+            all_direct, use_locked_versions=True, support_levels=support_levels
         )
 
     # Filter out platform-specific extensions
@@ -969,7 +970,12 @@ def _write_master_lock(
 # ---------------------------------------------------------------------------
 
 
-def resolve_version_locks(dry_run: bool = False, refresh: bool = False, apply_only: bool = False) -> None:
+def resolve_version_locks(
+    dry_run: bool = False,
+    refresh: bool = False,
+    apply_only: bool = False,
+    support_levels: Optional[Dict[str, Optional[str]]] = None,
+) -> None:
     """
     Resolve version locks and generate master lock file.
 
@@ -1026,7 +1032,7 @@ def resolve_version_locks(dry_run: bool = False, refresh: bool = False, apply_on
         existing_transitive_locks = _load_existing_transitive_locks(master_path, all_direct)
 
     all_resolved, used_fallback, deps_map, skipped_names, optional_deps_map = _resolve_dependencies(
-        all_direct, existing_transitive_locks
+        all_direct, existing_transitive_locks, support_levels=support_levels
     )
     missing_dep_errors = _check_direct_deps_in_lock(
         all_direct, all_resolved, ext_to_team_files, deps_map, skipped_names

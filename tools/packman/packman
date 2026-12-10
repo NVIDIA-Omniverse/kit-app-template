@@ -1,18 +1,8 @@
 #!/bin/bash
 
-# Copyright 2019-2025 NVIDIA CORPORATION
+# SPDX-FileCopyrightText: Copyright (c) 2019-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
 
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-
-#     http://www.apache.org/licenses/LICENSE-2.0
-
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 SAVED_SETTINGS=`echo $-`
 # Fail on undefined variables
 set -u
@@ -27,7 +17,7 @@ else
 	PM_CURL_SILENT="-s -S"
 	PM_WGET_QUIET="--quiet"
 fi
-export PM_PACKMAN_VERSION=8.6.4
+export PM_PACKMAN_VERSION=8.7.2
 
 
 cleanup() {
@@ -145,12 +135,12 @@ main() {
     {
         PLATFORM=`uname`
         PROCESSOR=`uname -m`
-        PYTHON_VERSION=3.12.15-nv1
+        PYTHON_VERSION=3.12.16-nv1
         PYTHON_EXE=python
         PYTHON_CONTAINER=tar.gz
 
         if [ $PLATFORM == 'Darwin' ]; then
-            PYTHON_PACKAGE=3.12.15-macos-aarch64
+            PYTHON_PACKAGE=3.12.16-macos-aarch64
         elif [ $PLATFORM == 'Linux' ] && [ $PROCESSOR == 'x86_64' ]; then
             PYTHON_PACKAGE=$PYTHON_VERSION-manylinux_2_35-x86_64
         elif [ $PLATFORM == 'Linux' ] && [ $PROCESSOR == 'aarch64' ]; then
@@ -270,13 +260,23 @@ main() {
     "$PM_PYTHON" -S -s -u -E "$PM_MODULE" "$@" ${PM_VAR_PATH_ARG:-} || return 1
     # Export the variables if the file was used:
     if [ -f "$PM_VAR_PATH" ]; then
-        while read -r line
+        local variables
+        # Check the entire read before exporting anything. The marker preserves
+        # trailing newlines that command substitution would otherwise remove.
+        variables=$(cat "$PM_VAR_PATH" && printf '.') || return 1
+        variables=${variables%.}
+        local variables_imported=0
+        # Like Windows FINDSTR, ignore a final record without a newline.
+        while IFS= read -r line
         do
             name=${line%%=*}
             if [[ "$line" == *=* && "$name" == PM_* && "$name" != *[!A-Za-z0-9_]* ]]; then
-                export "$line"
+                export "$line" || return 1
+                variables_imported=1
             fi
-        done < "$PM_VAR_PATH"
+        done < <(printf '%s' "$variables") || return 1
+        # Match Windows: no valid records is a failure.
+        [ "$variables_imported" -eq 1 ] || return 1
     fi
         
     # Return success

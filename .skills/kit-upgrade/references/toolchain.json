@@ -8,7 +8,7 @@
     {"file": "repo.toml", "holds": "build config (VS/MSVC/WinSDK, glibc ABI, python)", "notes": "See config_changes.json for version-specific values."}
   ],
   "repo_packages": [
-    "repo_man", "repo_build", "repo_usd", "repo_ci", "repo_format", "repo_package", "repo_licensing",
+    "repo_man", "repo_build", "repo_ci", "repo_format", "repo_package", "repo_licensing",
     "repo_codesign", "repo_source", "repo_test", "repo_kit_tools", "repo_kit_tools_internal",
     "repo_changelog", "repo_docs", "repo_kit_template", "repo_symstore", "repo_ngc",
     "repo_nspect", "repo_jira_tools", "repo_nv"
@@ -17,7 +17,7 @@
   "how_to_find_target_versions": {
     "method": "Read repo-deps.packman.xml (and kit-sdk.packman.xml) from the target Kit line's own upstream branch and align the project's package versions 1:1 to it. Add or remove packages that appear/disappear between lines (e.g. repo_nspect is present on feature/main but not on production/110.1 or feature/110.3).",
     "reference_source": "omniverse/kit-apps/kit-sdk-public (and/or omniverse/kit-github/kit-app-template) on the matching branch. Prefer production/<line> over feature/<line> for a stable upgrade.",
-    "critical_note": "Toolchain versions track the BRANCH's maintenance cadence, NOT the kernel line number. A newer kernel line can carry an OLDER toolchain. Never infer tool versions from the Kit version — read the actual target-branch pins.",
+    "critical_note": "Toolchain versions track the BRANCH's maintenance cadence, NOT the kernel line number. A newer kernel line can carry an OLDER toolchain. Never infer tool versions from the Kit version — read the actual target-branch pins. Do not reintroduce deprecated repo_usd from older branch manifests.",
     "example_only_do_not_copy": {
       "note": "Illustrative snapshot read from kit-sdk-public in 2026 — WILL go stale. Always re-read the target branch at upgrade time.",
       "feature/main": {"kit-kernel": "110.4.0+feature", "repo_man": "2.6.4", "repo_build": "1.30.0", "repo_kit_tools": "1.20.3"},

@@ -284,7 +284,6 @@ class LoadingManager:
         if not self._persisted_stage:
             return
 
-        carb.log_info('Storing message about loading activity.')
         # Send activity message
         carb.log_info('Sending message to client about loading activity.')
         get_eventdispatcher().dispatch_event("updateProgressActivity", payload=dict(event.payload))
