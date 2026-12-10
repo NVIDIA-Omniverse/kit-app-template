@@ -410,6 +410,31 @@ def check_etm_suite_exclusivity(
 # ---------------------------------------------------------------------------
 
 
+def check_locked_support(master_lock, support_levels):
+    with master_lock.open("rb") as stream:
+        pins = tomllib.load(stream)["settings"]["app"]["exts"]["enabled"]
+    if not pins:
+        raise ValueError("No extension versions in the generated lock")
+    path = master_lock.with_name("internal-exceptions.toml")
+    exceptions = []
+    if path.exists():
+        with path.open("rb") as stream:
+            exceptions = tomllib.load(stream)["allowed"]
+    if not isinstance(exceptions, list) or not all(isinstance(pin, str) for pin in exceptions):
+        raise ValueError(f"{path}: expected an array of exact extension IDs in allowed")
+
+    failures = []
+    for pin in pins:
+        level = support_levels.get(pin)
+        if level is None:
+            failures.append(f"{pin}: package metadata unavailable")
+        elif level.strip().lower() == "internal" and pin not in exceptions:
+            failures.append(f"{pin}: support_level is internal")
+    if failures:
+        raise ValueError("Version lock support check failed:\n  " + "\n  ".join(sorted(failures)))
+    print_log(f"Validated package support levels for {len(pins)} locked extension versions")
+
+
 def parse_master_lock_file(file_path: Path) -> List[Tuple[str, str]]:
     """
     Parse the master version_locks.kit file.
@@ -526,6 +551,7 @@ def run_solve_extensions(
     extensions: Dict[str, str],
     log_stats: bool = True,
     use_locked_versions: bool = True,
+    support_levels: Optional[Dict[str, Optional[str]]] = None,
 ) -> Tuple[
     str, List[Tuple[str, str]], Optional[Dict[str, List[str]]], Optional[Set[str]], Optional[Dict[str, List[str]]]
 ]:
@@ -591,6 +617,9 @@ def run_solve_extensions(
         # Pass just names to resolve to latest versions
         ext_ids = list(extensions.keys())
 
+    if support_levels is not None:
+        ext_ids.insert(0, "--support-levels")
+
     # Run Kit with the dump script (always request deps so we can validate transitives are in lock)
     args = [
         kit_path,
@@ -632,6 +661,9 @@ def run_solve_extensions(
         )
     resolved_exts = data.get("resolved_extensions", [])
     resolved = [(ext["name"], ext["version"]) for ext in resolved_exts]
+    if support_levels is not None:
+        support_levels.clear()
+        support_levels.update({ext["id"]: ext["support_level"] for ext in resolved_exts})
 
     # Build deps map, optional_deps map, and skipped set for validation (we always request DEPS via env)
     deps_map: Dict[str, List[str]] = {}

@@ -2,6 +2,13 @@
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [0.1.3] - 2026-11-19
+### Fixed
+- Removed the misleading `Storing message about loading activity.` log line
+  from `LoadingManager._on_activity` in `stage_loading.py`. The handler only
+  forwards status bar activity to the streaming client and stores nothing, so
+  the line misled log-based debugging (OMPE-90644, NVBug 6100845).
+
 ## [0.1.2] - 2026-05-11
 ### Fixed
 - `makePrimsPickable` handler raised `UnboundLocalError` when the WebSocket

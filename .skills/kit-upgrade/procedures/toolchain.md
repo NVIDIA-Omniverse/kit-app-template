@@ -6,8 +6,10 @@
 
 **Why it matters:** the Kit kernel pin and the repo toolchain are coupled. Bumping `kit-sdk.packman.xml` alone frequently fails because packman tokens (e.g. `${platform_target_abi}`) only resolve under the matching `repo_man`, and newer kernels expect newer `repo_build` / `repo_kit_tools`. A pin bump *without* a toolchain bump produces cryptic pull/resolve failures — e.g. `Package not found ...gl.linux-x86_64` or `No versions of <ext> … =<old-version>`.
 
+`repo_usd` is deprecated. Do not reintroduce it when copying an older branch's toolchain. Use the target SDK's bundled USD Premake helper where available, or maintain required compatibility helpers in the downstream repository.
+
 **The toolchain = these files** (see `../references/toolchain.json`):
-- `$DEPS_DIR/repo-deps.packman.xml` — the `repo_*` tools: `repo_man`, `repo_build`, `repo_kit_tools`, `repo_kit_tools_internal`, `repo_kit_template`, `repo_usd`, `repo_format`, `repo_test`, `repo_package`, `repo_ci`, etc.
+- `$DEPS_DIR/repo-deps.packman.xml` — the `repo_*` tools: `repo_man`, `repo_build`, `repo_kit_tools`, `repo_kit_tools_internal`, `repo_kit_template`, `repo_format`, `repo_test`, `repo_package`, `repo_ci`, etc.
 - `$DEPS_DIR/kit-sdk.packman.xml` — the kit-kernel pin (updated in Step 5, item 2 — see `apply-fixes.md`).
 - `tools/packman/` — the packman bootstrap (`packman`, `packman.cmd`, `bootstrap/`).
 - `repo.sh` / `repo.bat` — the repo wrappers (may need regenerating under a newer `repo_man`).

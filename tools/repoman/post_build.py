@@ -155,7 +155,7 @@ def update_kit_core_json(config: dict):
 
 
 def public_packman_config(dev_dir: str):
-    """Update packman config for public. (remove urm)"""
+    """Keep only the public CloudFront download remote."""
     packman_config = os.path.join(dev_dir, "tools", "packman", "config.packman.xml")
     strip_packman_config_to_cloudfront_download(Path(packman_config))
 
